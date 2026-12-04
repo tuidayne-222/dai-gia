@@ -300,6 +300,13 @@
   .pin-danger{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--bad);color:#fff;font-weight:800;box-shadow:0 4px 0 #a83a46;cursor:pointer}
   .lock-set{margin-top:16px;padding-top:6px;border-top:2px dashed var(--p3)}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  /* thu nhỏ hàng món để số tiền không xuống dòng */
+  .item{gap:6px}
+  .item .name{font-size:15px}
+  .item .amt{font-size:13px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis}
+  .item .edit,.item .del{min-width:0;padding:4px;font-size:13px;line-height:1}
+  .item .chk{width:22px;height:22px;font-size:12px}
+  .stat .v{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body class="locked">
