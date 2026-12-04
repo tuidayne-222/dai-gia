@@ -1,5 +1,5 @@
 // Plan chi tiêu – service worker (chạy offline)
-const CACHE = 'dai-gia-v3';
+const CACHE = 'dai-gia-v4';
 const CORE = ['./', './index.html', './app.js', './pwa.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 

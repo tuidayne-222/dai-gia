@@ -176,6 +176,30 @@
   .toast{background:var(--brand);color:#fff;border-radius:18px;font-weight:700}
   .empty{color:var(--muted)}
   .empty::before{content:'🐰';display:block;font-size:28px;margin-bottom:4px}
+
+  /* ===== Biểu đồ tròn phân bổ chi tiêu ===== */
+  .pie-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .pie-head h2{margin:0}
+  .seg-toggle{display:inline-flex;background:var(--brand-soft);border-radius:999px;padding:3px;flex:none}
+  .seg-toggle button{border:none;background:none;padding:6px 12px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+  .seg-toggle button.on{background:var(--card);color:var(--brand);box-shadow:0 2px 6px rgba(232,119,124,.18)}
+  .pie-box{display:flex;flex-direction:column;align-items:center}
+  .pie-svg{width:220px;height:220px;max-width:100%;touch-action:manipulation}
+  .pie-svg path{cursor:pointer;transition:opacity .15s}
+  .pie-svg.has-sel path:not(.sel){opacity:.3}
+  .pie-c1{font-size:12px;fill:var(--muted);font-weight:700}
+  .pie-c2{font-size:19px;fill:var(--ink);font-weight:800}
+  .pie-c3{font-size:12px;fill:var(--muted);font-weight:600}
+  .legend{width:100%;margin-top:8px}
+  .lg-row{display:grid;grid-template-columns:14px 1fr auto 44px;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px dashed var(--line);cursor:pointer;border-radius:10px;font-variant-numeric:tabular-nums}
+  .lg-row:last-child{border-bottom:none}
+  .lg-row.on{background:var(--brand-soft)}
+  .legend.has-sel .lg-row:not(.on){opacity:.45}
+  .lg-row .sw{width:12px;height:12px;border-radius:4px}
+  .lg-row .nm{font-size:14px;min-width:0}
+  .lg-row .am{font-weight:700;font-size:14px}
+  .lg-row .pc{font-size:12px;color:var(--muted);text-align:right}
+  .lg-sub{display:block;font-size:11px;color:var(--muted);margin-top:1px}
 </style>
 </head>
 <body class="locked">
@@ -215,6 +239,20 @@
         <div>Tổng có<b id="heroIncome">0</b></div>
         <div>Đã chi<b id="heroSpent">0</b></div>
         <div>Đã dùng<b id="heroPct">0%</b></div>
+      </div>
+    </div>
+
+    <div class="card" id="pieCard">
+      <div class="pie-head">
+        <h2>Phân bổ chi tiêu</h2>
+        <div class="seg-toggle" role="tablist">
+          <button type="button" data-piemode="spent" class="on">Đã chi</button>
+          <button type="button" data-piemode="plan">Kế hoạch</button>
+        </div>
+      </div>
+      <div class="pie-box">
+        <svg class="pie-svg" id="pieSvg" viewBox="0 0 220 220" role="img" aria-label="Biểu đồ tròn phân bổ chi tiêu"></svg>
+        <div class="legend" id="pieLegend"></div>
       </div>
     </div>
 

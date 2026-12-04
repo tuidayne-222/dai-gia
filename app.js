@@ -383,6 +383,95 @@ function renderOverview(c){
     ${c.budgetLeft<0 && c.budgetTotal>0 ? `<div class="alert bad">⚠️ Đã chi vượt tổng ngân sách ${fmtD(-c.budgetLeft)}.</div>`:''}`;
 }
 
+/* ===== Biểu đồ tròn ===== */
+// Màu gắn cố định theo từng nhóm (không đổi theo thứ hạng) – bảng 8 màu đã kiểm tra mù màu
+const PIE_GROUPS = [
+  {k:'an',      n:'Ăn uống',     e:'🍜', c:'#257de0'},
+  {k:'dilai',   n:'Đi lại',      e:'🛵', c:'#f47230'},
+  {k:'hoadon',  n:'Hoá đơn',     e:'🧾', c:'#00b894'},
+  {k:'muasam',  n:'Mua sắm',     e:'🛍️', c:'#f2a600'},
+  {k:'giaitri', n:'Giải trí',    e:'🎮', c:'#ee7fac'},
+  {k:'khac',    n:'Khác',        e:'📦', c:'#008a17', cats:['suckhoe','giadinh','khac']},
+  {k:'items',   n:'Đồ cần mua',  e:'🛒', c:'#6a4ce2'},
+  {k:'fixed',   n:'Chi cố định', e:'📌', c:'#ec4647'},
+];
+let pieMode = 'spent', pieSel = null;
+function pieData(c){
+  const plan = pieMode==='plan';
+  const catVal = k => plan ? (+state.budgets[k]||0) : (c.spentByCat[k]||0);
+  return PIE_GROUPS.map(g=>{
+    let v = 0, sub = '';
+    if(g.k==='items') v = plan ? c.itemsTotal : c.itemsBought;
+    else if(g.k==='fixed') v = plan ? c.fixedTotal : c.fixedPaid;
+    else if(g.cats){
+      const parts = g.cats.map(k=>({k, v:catVal(k)})).filter(x=>x.v>0);
+      v = parts.reduce((a,x)=>a+x.v,0);
+      if(parts.length>1 || (parts.length===1 && parts[0].k!=='khac')) sub = parts.map(x=>`${CAT[x.k].n} ${fmt(x.v)}`).join(' · ');
+    } else v = catVal(g.k);
+    return {...g, v, sub};
+  });
+}
+function arcPath(cx,cy,R,r,a0,a1){
+  const pt=(rad,a)=>[cx+rad*Math.sin(a), cy-rad*Math.cos(a)];
+  const large = (a1-a0) > Math.PI ? 1 : 0;
+  const [x0,y0]=pt(R,a0),[x1,y1]=pt(R,a1),[x2,y2]=pt(r,a1),[x3,y3]=pt(r,a0);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}A${r} ${r} 0 ${large} 0 ${x3.toFixed(2)} ${y3.toFixed(2)}Z`;
+}
+function renderPie(c){
+  document.querySelectorAll('[data-piemode]').forEach(b=>b.classList.toggle('on', b.dataset.piemode===pieMode));
+  const data = pieData(c), shown = data.filter(d=>d.v>0);
+  const total = shown.reduce((a,d)=>a+d.v,0);
+  if(pieSel && !shown.some(d=>d.k===pieSel)) pieSel = null;
+  const svg = $('pieSvg'), cx=110, cy=110, R=104, r=66;
+  let out = '';
+  if(!total){
+    out = `<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="var(--line)" stroke-width="${R-r}"/>`;
+  } else {
+    let a = 0;
+    shown.forEach(d=>{
+      let sweep = d.v/total*Math.PI*2;
+      const a1 = a + sweep;
+      if(sweep >= Math.PI*2 - 1e-6){   // 1 nhóm chiếm 100%: vẽ 2 nửa
+        out += `<path data-g="${d.k}" class="${pieSel===d.k?'sel':''}" fill="${d.c}" d="${arcPath(cx,cy,R,r,0,Math.PI)} ${arcPath(cx,cy,R,r,Math.PI,Math.PI*2-1e-4)}"/>`;
+      } else {
+        out += `<path data-g="${d.k}" class="${pieSel===d.k?'sel':''}" fill="${d.c}" stroke="var(--card)" stroke-width="2" stroke-linejoin="round" d="${arcPath(cx,cy,R,r,a,a1)}"/>`;
+      }
+      a = a1;
+    });
+  }
+  const sel = shown.find(d=>d.k===pieSel);
+  const c1 = sel ? `${sel.e} ${sel.n}` : (pieMode==='plan' ? 'Tổng kế hoạch' : 'Tổng đã chi');
+  const c2 = fmt(sel ? sel.v : total);
+  const pctTxt = v => (v/total*100).toFixed(v/total<0.1?1:0)+'%';
+  const c3 = sel ? pctTxt(sel.v) : (total ? `${shown.length} nhóm` : 'Chưa có dữ liệu');
+  out += `<text x="${cx}" y="${cy-18}" text-anchor="middle" class="pie-c1">${esc(c1)}</text>
+          <text x="${cx}" y="${cy+6}" text-anchor="middle" class="pie-c2">${c2}</text>
+          <text x="${cx}" y="${cy+26}" text-anchor="middle" class="pie-c3">${c3}</text>`;
+  svg.innerHTML = out;
+  svg.classList.toggle('has-sel', !!sel);
+
+  const lg = $('pieLegend');
+  lg.classList.toggle('has-sel', !!sel);
+  if(!total){
+    lg.innerHTML = `<div class="empty">${pieMode==='plan' ? 'Chưa có kế hoạch nào. Đặt ngân sách, đồ cần mua hoặc chi cố định.' : 'Chưa có khoản chi nào trong tháng.<br>Bấm <b>Kế hoạch</b> để xem phân bổ dự kiến.'}</div>`;
+    return;
+  }
+  lg.innerHTML = [...shown].sort((x,y)=>y.v-x.v).map(d=>`
+    <div class="lg-row ${pieSel===d.k?'on':''}" data-g="${d.k}">
+      <span class="sw" style="background:${d.c}"></span>
+      <span class="nm">${d.e} ${d.n}${d.sub?`<span class="lg-sub">${esc(d.sub)}</span>`:''}</span>
+      <span class="am">${fmt(d.v)}</span>
+      <span class="pc">${pctTxt(d.v)}</span>
+    </div>`).join('');
+}
+document.addEventListener('click', e=>{
+  const m = e.target.closest('[data-piemode]');
+  if(m){ pieMode = m.dataset.piemode; pieSel = null; renderPie(calc()); return; }
+  const g = e.target.closest('#pieSvg [data-g], #pieLegend [data-g]');
+  if(g){ pieSel = pieSel===g.dataset.g ? null : g.dataset.g; renderPie(calc()); return; }
+  if(pieSel && !e.target.closest('#pieCard')){ pieSel = null; renderPie(calc()); }
+});
+
 function renderSumbar(c){
   const l=$('sbLeft'); l.textContent = fmt(c.realLeft); l.className = c.realLeft<0?'neg':'';
   const b=$('sbBud'); b.textContent = c.budgetTotal>0 ? fmt(c.budgetLeft) : '—'; b.className = c.budgetLeft<0&&c.budgetTotal>0?'neg':'';
@@ -499,7 +588,7 @@ function renderFixed(c){
 
 function renderAll(){
   const c = calc();
-  renderSumbar(c); renderOverview(c); renderItems(c); renderDaily(c); renderFixed(c);
+  renderSumbar(c); renderOverview(c); renderPie(c); renderItems(c); renderDaily(c); renderFixed(c);
 }
 
 function setupDateInput(){
