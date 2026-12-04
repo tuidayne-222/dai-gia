@@ -91,6 +91,39 @@ function isEmpty(s){
 /* ================= Lưu trữ: DB (claude) hoặc localStorage ================= */
 const store = {
   mode:'none', db:null, uid:null,
+  sb:null, sbUid:null, syncFail:false,   // Supabase (chỉ bản PWA có đăng nhập)
+  remote(){ return !!(this.sb && this.sbUid); },
+  async pushOne(key, data){
+    try{
+      const { error } = await this.sb.from('dai_gia_docs').upsert({ user_id:this.sbUid, key, data, updated_at: data.updatedAt||new Date().toISOString() }, { onConflict:'user_id,key' });
+      if(error) throw error;
+      this.syncFail = false;
+    }catch(e){ this.syncFail = true; }
+  },
+  lsKey(k){ return k==='fixed-tpl' ? 'spendplan:fixed-tpl' : 'spendplan:'+k.slice(2); },
+  // Hai chiều: bản nào mới hơn (updatedAt) thì thắng; server chưa có thì đẩy lên
+  async syncAll(){
+    const { data, error } = await this.sb.from('dai_gia_docs').select('key,data').eq('user_id', this.sbUid);
+    if(error) throw error;
+    const remote = {}; (data||[]).forEach(r=>{ remote[r.key]=r.data; });
+    for(const r of (data||[])){
+      const ls = this.lsKey(r.key); let local=null;
+      try{ local = JSON.parse(localStorage.getItem(ls)||'null'); }catch(e){}
+      if(r.data && (!local || (r.data.updatedAt||'') > (local.updatedAt||''))) localStorage.setItem(ls, JSON.stringify(r.data));
+    }
+    const keys = Object.keys(this.readLocalAll()).map(m=>'m-'+m);
+    if(localStorage.getItem('spendplan:fixed-tpl')) keys.push('fixed-tpl');
+    const up = [];
+    for(const k of keys){
+      let local=null; try{ local = JSON.parse(localStorage.getItem(this.lsKey(k))||'null'); }catch(e){}
+      if(!local) continue;
+      const rem = remote[k];
+      if(!rem || (local.updatedAt||'') > (rem.updatedAt||'')) up.push({ user_id:this.sbUid, key:k, data:local, updated_at: local.updatedAt||new Date().toISOString() });
+    }
+    if(up.length){ const { error:e2 } = await this.sb.from('dai_gia_docs').upsert(up, { onConflict:'user_id,key' }); if(e2) throw e2; }
+    this.syncFail = false;
+    if(this._allCb) this._allCb();
+  },
   ref(m){ return this.db.collection('data/users/'+this.uid).doc('m-'+m); },
   async get(m){
     if(this.mode==='db'){ const s = await this.ref(m).get(); return s.exists ? s.data() : null; }
@@ -100,6 +133,7 @@ const store = {
     if(this.mode==='db') return this.ref(m).set(data);
     try{ localStorage.setItem('spendplan:'+m, JSON.stringify(data)); }catch(e){ throw {code:'local_fail'}; }
     if(this._allCb) this._allCb();
+    if(this.remote()) await this.pushOne('m-'+m, data);
   },
   subscribe(m, onData, onErr){
     if(this.mode==='db') return this.ref(m).onSnapshot(s=>onData(s.exists?s.data():null, s.metadata), onErr);
@@ -129,6 +163,7 @@ const store = {
   async saveTpl(data){
     if(this.mode==='db') return this.tplRef().set(data);
     try{ localStorage.setItem('spendplan:fixed-tpl', JSON.stringify(data)); }catch(e){ throw {code:'local_fail'}; }
+    if(this.remote()) await this.pushOne('fixed-tpl', data);
   },
   subscribeTpl(onData, onErr){
     if(this.mode==='db') return this.tplRef().onSnapshot(s=>onData(s.exists?s.data():null, s.metadata), onErr);
@@ -137,6 +172,62 @@ const store = {
     return ()=>{};
   }
 };
+
+/* ================= Đăng nhập & đồng bộ đám mây (chỉ bản PWA) ================= */
+function storeStatusTxt(){
+  if(store.mode==='db') return 'Đã lưu';
+  if(store.remote()) return store.syncFail ? 'Đã lưu trên máy, chờ đồng bộ' : 'Đã lưu & đồng bộ';
+  return 'Đã lưu trên máy này';
+}
+function askLogin(){
+  return new Promise(resolve=>{
+    const box=$('loginLock'), em=$('loginEmail'), cd=$('loginCode'), send=$('loginSend'), ver=$('loginVerify'), msg=$('loginMsg');
+    box.classList.add('show');
+    send.onclick = async ()=>{
+      const email = em.value.trim();
+      if(!/^\S+@\S+\.\S+$/.test(email)){ msg.textContent='Email chưa đúng'; return; }
+      send.disabled = true; msg.textContent='Đang gửi mã…';
+      const { error } = await store.sb.auth.signInWithOtp({ email, options:{ shouldCreateUser:true } });
+      send.disabled = false;
+      if(error){ msg.textContent='Chưa gửi được mã: ' + error.message; return; }
+      cd.hidden=false; ver.hidden=false; msg.textContent='Đã gửi mã 6 số tới email. Nhập mã bên dưới.'; cd.focus();
+    };
+    ver.onclick = async ()=>{
+      const token = cd.value.trim();
+      const { data, error } = await store.sb.auth.verifyOtp({ email:em.value.trim(), token, type:'email' });
+      if(error || !data || !data.session){ msg.textContent='Mã chưa đúng hoặc đã hết hạn'; return; }
+      box.classList.remove('show'); resolve(data.session);
+    };
+  });
+}
+function setupSyncCard(){
+  const on = store.remote();
+  $('syncSet').hidden = !on;
+  $('syncState').textContent = on ? (store.syncFail ? 'Chưa đồng bộ được' : 'Đang bật') : '';
+}
+async function sbBoot(){
+  const c = window.DG_CONFIG;
+  store.sb = window.supabase.createClient(c.url, c.anonKey, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:'dai-gia-auth' } });
+  let { data:{ session } } = await store.sb.auth.getSession();
+  if(!session) session = await askLogin();
+  store.sbUid = session.user.id;
+  try{ await store.syncAll(); }catch(e){ store.syncFail = true; setStatus('Chưa đồng bộ được, đang dùng dữ liệu trên máy','err'); }
+  const resync = ()=>{ if(store.remote() && !document.hidden) store.syncAll().then(()=>{ if(!dirty && !saving) openMonth(month); }).catch(()=>{ store.syncFail=true; }); };
+  addEventListener('online', resync);
+  document.addEventListener('visibilitychange', resync);
+  setupSyncCard();
+}
+$('syncNow').addEventListener('click', async ()=>{
+  try{ await store.syncAll(); await openMonth(month); toast('Đã đồng bộ'); }
+  catch(e){ store.syncFail = true; toast('Chưa đồng bộ được'); }
+  setupSyncCard();
+});
+$('syncOut').addEventListener('click', async ()=>{
+  if(!confirm('Đăng xuất sẽ xoá dữ liệu trên máy này. Dữ liệu vẫn còn trên đám mây và đăng nhập lại là có. Tiếp tục?')) return;
+  try{ await store.sb.auth.signOut(); }catch(e){}
+  Object.keys(localStorage).filter(k=>k.startsWith('spendplan:')).forEach(k=>localStorage.removeItem(k));
+  location.reload();
+});
 
 /* ================= Chi cố định: mẫu + clone theo tháng ================= */
 let tpl = [];               // [{id,name,amount,due,start,end}]
@@ -172,7 +263,7 @@ function syncFixed(){
 async function saveTpl(){
   if(readOnly){ toast('Bạn không có quyền lưu dữ liệu ở trang này'); return; }
   tplSaving = true; setStatus('Đang lưu…','busy');
-  try{ await store.saveTpl({items:tpl, updatedAt:new Date().toISOString()}); setStatus(store.mode==='db'?'Đã lưu':'Đã lưu trên máy này', store.mode==='db'?'ok':'busy'); }
+  try{ await store.saveTpl({items:tpl, updatedAt:new Date().toISOString()}); setStatus(storeStatusTxt(), store.mode==='db' || (store.remote() && !store.syncFail) ? 'ok' : 'busy'); }
   catch(e){ setStatus(e&&e.code==='invalid_argument'?'Chỉ xem – không lưu được':'Lỗi lưu danh sách mẫu','err'); }
   finally{ tplSaving = false; }
 }
@@ -214,7 +305,7 @@ async function flush(retried){
   dirty = false;
   try{
     await store.save(m, data);
-    setStatus(store.mode==='db' ? 'Đã lưu' : 'Đã lưu trên máy này', store.mode==='db'?'ok':'busy');
+    setStatus(storeStatusTxt(), store.mode==='db' || (store.remote() && !store.syncFail) ? 'ok' : 'busy');
   }catch(e){
     const code = e && e.code;
     if(code==='unavailable' && !retried){
@@ -951,6 +1042,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
   }catch(e){ db=null; }
   if(db && id){ store.mode='db'; store.db=db; store.uid=id; }
   else { store.mode='local'; }
+  if(!(db && id) && window.__PWA && window.DG_CONFIG && window.supabase){ await sbBoot(); }
   startTpl();
   store.subscribeAll(d=>{ allMonths = d; allLoaded = true; renderAll(); });
   await openMonth(month);

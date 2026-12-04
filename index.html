@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Đại Gia</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nfpojvotwwhgfnhonfxv.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -298,6 +298,10 @@
   .pin-forgot{background:var(--white);border-radius:22px;padding:14px;margin-top:14px;font-size:14px;text-align:left;box-shadow:0 6px 20px #e07a8b1f}
   .pin-forgot p{margin:0 0 10px}
   .pin-danger{width:100%;min-height:46px;border-radius:999px;border:0;background:var(--bad);color:#fff;font-weight:800;box-shadow:0 4px 0 #a83a46;cursor:pointer}
+  .login-in{width:100%;min-height:48px;padding:10px 14px;border-radius:16px;border:2px solid var(--p4);background:var(--white);color:var(--ink);font-size:16px;margin-bottom:10px;display:block}
+  .login-in:focus{outline:none;border-color:var(--deep);box-shadow:0 0 0 3px var(--p3)}
+  .login-in[hidden]{display:none}
+  .login-code{text-align:center;letter-spacing:6px;font-size:20px;font-weight:800}
   .lock-set{margin-top:16px;padding-top:6px;border-top:2px dashed var(--p3)}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   /* thu nhỏ hàng món để số tiền không xuống dòng */
@@ -336,6 +340,19 @@
 </svg>
 
 <!-- ===== Màn hình khoá mã PIN (chỉ bật ở bản app offline) ===== -->
+<div class="pin-lock" id="loginLock" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="pin-box">
+    <svg class="pin-pig"><use href="#pig"/></svg>
+    <div class="pin-app">Đại Gia</div>
+    <h2 id="loginTitle">Đăng nhập để đồng bộ</h2>
+    <p class="pin-msg" id="loginMsg">Nhập email để nhận mã 6 số.</p>
+    <input type="email" id="loginEmail" placeholder="email@vd.com" autocomplete="email" inputmode="email" class="login-in">
+    <button type="button" class="pin-ok" id="loginSend">Gửi mã</button>
+    <input type="text" id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Mã 6 số" class="login-in login-code" hidden>
+    <button type="button" class="pin-ok" id="loginVerify" hidden>Xác nhận</button>
+  </div>
+</div>
+
 <div class="pin-lock" id="pinLock" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
   <div class="pin-box">
     <svg class="pin-pig"><use href="#pig"/></svg>
@@ -456,6 +473,14 @@
       </div>
       <div id="csvBox"></div>
       <div id="backupBox"></div>
+      <div class="lock-set" id="syncSet" hidden>
+        <div class="line"><span>☁️ Đồng bộ đám mây</span><b id="syncState"></b></div>
+        <div class="rowbtns" style="margin-top:6px">
+          <button class="btn ghost" id="syncNow">Đồng bộ ngay</button>
+          <button class="btn ghost" id="syncOut">Đăng xuất</button>
+        </div>
+        <div class="hint">Dữ liệu lưu trên tài khoản của Đại Ka. Đăng nhập lại trên máy khác là có đủ số liệu.</div>
+      </div>
       <div class="lock-set" id="lockSet" hidden>
         <div class="line"><span>🔒 Khoá app bằng mã PIN</span><b id="lockState">Đang tắt</b></div>
         <div class="rowbtns" style="margin-top:6px">
@@ -641,6 +666,8 @@
   </div>
 </div>
 
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
 <script src="app.js"></script>
 <script src="pwa.js"></script>
 </body>
