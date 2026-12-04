@@ -181,23 +181,21 @@ function storeStatusTxt(){
 }
 function askLogin(){
   return new Promise(resolve=>{
-    const box=$('loginLock'), em=$('loginEmail'), cd=$('loginCode'), send=$('loginSend'), ver=$('loginVerify'), msg=$('loginMsg');
+    const box=$('loginLock'), em=$('loginEmail'), pw=$('loginPass'), msg=$('loginMsg'), inBtn=$('loginIn'), upBtn=$('loginUp');
     box.classList.add('show');
-    send.onclick = async ()=>{
-      const email = em.value.trim();
+    const go = async (fn)=>{
+      const email = em.value.trim(), password = pw.value;
       if(!/^\S+@\S+\.\S+$/.test(email)){ msg.textContent='Email chưa đúng'; return; }
-      send.disabled = true; msg.textContent='Đang gửi mã…';
-      const { error } = await store.sb.auth.signInWithOtp({ email, options:{ shouldCreateUser:true } });
-      send.disabled = false;
-      if(error){ msg.textContent='Chưa gửi được mã: ' + error.message; return; }
-      cd.hidden=false; ver.hidden=false; msg.textContent='Đã gửi mã 6 số tới email. Nhập mã bên dưới.'; cd.focus();
+      if(password.length < 6){ msg.textContent='Mật khẩu tối thiểu 6 ký tự'; return; }
+      inBtn.disabled = upBtn.disabled = true; msg.textContent='Đang xử lý…';
+      const { data, error } = await fn({ email, password });
+      inBtn.disabled = upBtn.disabled = false;
+      if(error){ msg.textContent = /invalid login/i.test(error.message) ? 'Sai email hoặc mật khẩu' : 'Lỗi: ' + error.message; return; }
+      if(!data || !data.session){ msg.textContent='Đã tạo tài khoản. Bấm Đăng nhập.'; return; }
+      pw.value=''; box.classList.remove('show'); resolve(data.session);
     };
-    ver.onclick = async ()=>{
-      const token = cd.value.trim();
-      const { data, error } = await store.sb.auth.verifyOtp({ email:em.value.trim(), token, type:'email' });
-      if(error || !data || !data.session){ msg.textContent='Mã chưa đúng hoặc đã hết hạn'; return; }
-      box.classList.remove('show'); resolve(data.session);
-    };
+    inBtn.onclick = ()=>go(c=>store.sb.auth.signInWithPassword(c));
+    upBtn.onclick = ()=>go(c=>store.sb.auth.signUp(c));
   });
 }
 function setupSyncCard(){
