@@ -78,7 +78,7 @@ function normalize(d){
   if(!d || typeof d!=='object') return s;
   s.salary = +d.salary||0; s.other = +d.other||0; s.saveGoal = +d.saveGoal||0;
   s.budgets = {}; if(d.budgets && typeof d.budgets==='object') CATS.forEach(c=>{ const v=+d.budgets[c.k]; if(v>0) s.budgets[c.k]=v; });
-  s.items = Array.isArray(d.items) ? d.items.filter(x=>x&&x.id).map(x=>({id:safeId(x.id),name:safeText(x.name),price:+x.price||0,prio:[1,2,3].includes(+x.prio)?+x.prio:2,bought:!!x.bought})) : [];
+  s.items = Array.isArray(d.items) ? d.items.filter(x=>x&&x.id).map(x=>({id:safeId(x.id),name:safeText(x.name),price:+x.price||0,prio:[1,2,3].includes(+x.prio)?+x.prio:2,bought:!!x.bought,cat:Object.prototype.hasOwnProperty.call(CAT,x.cat)?x.cat:'khac'})) : [];
   s.expenses = Array.isArray(d.expenses) ? d.expenses.filter(x=>x&&x.id&&safeDate(x.date)).map(x=>({id:safeId(x.id),date:safeDate(x.date),cat:Object.prototype.hasOwnProperty.call(CAT,x.cat)?x.cat:'khac',amt:Math.max(0,+x.amt||0),note:safeText(x.note)})) : [];
   s.fixed = Array.isArray(d.fixed) ? d.fixed.filter(x=>x&&x.id).map(x=>({id:safeId(x.id),tplId:x.tplId?safeId(x.tplId):'',name:safeText(x.name),amount:+x.amount||0,due:+x.due||0,paid:!!x.paid,custom:!!x.custom})) : [];
   s.fixedSkip = Array.isArray(d.fixedSkip) ? d.fixedSkip.map(safeId) : [];
@@ -381,9 +381,11 @@ function calc(){
   const expTotal = s.expenses.reduce((a,x)=>a+x.amt,0);
   const spentByCat = {}; CATS.forEach(c=>spentByCat[c.k]=0);
   s.expenses.forEach(x=>spentByCat[x.cat]=(spentByCat[x.cat]||0)+x.amt);
+  s.items.forEach(x=>{ const k = CAT[x.cat] ? x.cat : 'khac'; spentByCat[k]=(spentByCat[k]||0)+x.price; });   // đồ cần mua (đã mua + chưa mua) tính vào NS theo loại
+  const usedTotal = expTotal + itemsTotal;
   const fixedTotal = s.fixed.reduce((a,x)=>a+x.amount,0);
   const fixedPaid = s.fixed.filter(x=>x.paid).reduce((a,x)=>a+x.amount,0);
-  const planned = itemsTotal + budgetTotal + s.saveGoal + fixedTotal;
+  const planned = budgetTotal + s.saveGoal + fixedTotal;   // đồ cần mua đã nằm trong ngân sách theo loại
   const planLeft = income - planned;
   const spent = expTotal + itemsBought + fixedPaid;
   const realLeft = income - spent;
@@ -396,9 +398,9 @@ function calc(){
   // Chi trong mục đã đặt NS / chi ở mục chưa đặt NS (trừ thẳng vào tổng NS)
   let inBudgetSpent = 0, outBudgetSpent = 0;
   CATS.forEach(k=>{ if(+s.budgets[k.k]>0) inBudgetSpent += spentByCat[k.k]||0; else outBudgetSpent += spentByCat[k.k]||0; });
-  const budgetLeft = budgetTotal - expTotal;               // = Tổng NS − chi trong NS − chi ngoài NS
+  const budgetLeft = budgetTotal - usedTotal;              // = Tổng NS − (chi + đồ cần mua)
   const perDay = (daysLeft>0 && budgetTotal>0) ? budgetLeft/daysLeft : null;
-  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,spentByCat,planned,planLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
+  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,usedTotal,spentByCat,planned,planLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
 }
 
 /* ================= Render ================= */
@@ -421,14 +423,13 @@ function renderOverview(c){
   let alert = '';
   if(c.baseIncome===0 && c.carry===0) alert = `<div class="alert warn">Nhập lương để bắt đầu lập kế hoạch.</div>`;
   else if(c.income<=0) alert = `<div class="alert bad">⚠️ Tổng có đang âm do tháng trước chi vượt <b>${fmtD(-c.carry)}</b>.</div>`;
-  else if(c.planLeft<0) alert = `<div class="alert bad">⚠️ Kế hoạch vượt thu nhập <b>${fmtD(-c.planLeft)}</b>. Giảm bớt đồ cần mua hoặc ngân sách.</div>`;
+  else if(c.planLeft<0) alert = `<div class="alert bad">⚠️ Kế hoạch vượt thu nhập <b>${fmtD(-c.planLeft)}</b>. Giảm bớt ngân sách hoặc chi cố định.</div>`;
   else alert = `<div class="alert ok">✅ Kế hoạch hợp lệ, dư <b>${fmtD(c.planLeft)}</b> (${Math.round(c.planLeft/c.income*100)}% tổng có).</div>`;
   $('planBox').innerHTML = `
     <div class="line"><span>Lương + thu nhập khác</span><span>${fmtD(c.baseIncome)}</span></div>
     <div class="line"><span>${c.carry<0?'−':'+'} Dư tháng trước chuyển sang</span><span class="${c.carry<0?'neg':''}">${fmtD(Math.abs(c.carry))}</span></div>
     <div class="line"><span><b>Tổng có</b></span><b>${fmtD(c.income)}</b></div>
-    <div class="line"><span>− Đồ cần mua <span class="mut">(${state.items.length} món)</span></span><span>${fmtD(c.itemsTotal)}</span></div>
-    <div class="line"><span>− Ngân sách chi hàng ngày</span><span>${fmtD(c.budgetTotal)}</span></div>
+    <div class="line"><span>− Ngân sách <span class="mut">(gồm ${state.items.length} món cần mua)</span></span><span>${fmtD(c.budgetTotal)}</span></div>
     <div class="line"><span>− Chi cố định <span class="mut">(${state.fixed.length} khoản)</span></span><span>${fmtD(c.fixedTotal)}</span></div>
     <div class="line"><span>− Tiết kiệm</span><span>${fmtD(state.saveGoal)}</span></div>
     <div class="line total"><span>= Dư kế hoạch</span><span class="${c.planLeft<0?'neg':'pos'}">${fmtD(c.planLeft)}</span></div>
@@ -454,7 +455,7 @@ function renderOverview(c){
     const p = b>0 ? sp/b*100 : (sp>0?100:0);
     const sub = $('cbSub-'+cat.k);
     if(b>0){ sub.textContent = `Đã chi ${fmt(sp)} / ${fmt(b)} · ${Math.round(p)}%`; sub.classList.remove('out'); }
-    else if(sp>0){ sub.textContent = `Chưa đặt NS · đã chi ${fmt(sp)} → trừ vào tổng`; sub.classList.add('out'); }
+    else if(sp>0){ sub.textContent = `${fmt(sp)}/0`; sub.classList.add('out'); }
     else { sub.textContent = 'Chưa đặt NS'; sub.classList.remove('out'); }
     const bar = $('cbBar-'+cat.k);
     bar.className = p>100?'bad':(p>80?'warn':'');
@@ -597,7 +598,7 @@ function renderItems(c){
     <div class="item ${x.bought?'done':''}">
       <div class="chk ${x.bought?'on':''}" data-toggle="${x.id}" role="checkbox" aria-checked="${x.bought}">${x.bought?'✓':''}</div>
       <div class="main" data-edititem="${x.id}"><div class="name">${esc(x.name)}<span class="prio p${x.prio}">${PRIO[x.prio]}</span></div>
-        <div class="meta">${x.bought?'Đã mua':'Chưa mua'}</div></div>
+        <div class="meta">${x.bought?'Đã mua':'Chưa mua'} · ${(CAT[x.cat]||CAT.khac).e} ${(CAT[x.cat]||CAT.khac).n}</div></div>
       <div class="amt" data-edititem="${x.id}" style="cursor:pointer">${fmt(x.price)}</div>
       <button class="edit" data-edititem="${x.id}" aria-label="Sửa">✏️</button>
       <button class="del" data-delitem="${x.id}">🗑</button>
@@ -605,7 +606,7 @@ function renderItems(c){
 }
 
 function renderDaily(c){
-  $('dSpent').innerHTML = `${fmt(c.expTotal)}<span class="mut" style="font-weight:500;font-size:12px"> / ${fmt(c.budgetTotal)}</span>`;
+  $('dSpent').innerHTML = `${fmt(c.usedTotal)}<span class="mut" style="font-weight:500;font-size:12px"> / ${fmt(c.budgetTotal)}</span>`;
   if(c.perDay!==null){
     $('dPerDay').innerHTML = `<span class="${c.perDay<0?'neg':''}">${fmt(c.perDay)}</span><div class="mut" style="font-size:11px;font-weight:400">${c.daysLeft} ngày còn lại</div>`;
   } else $('dPerDay').textContent = c.budgetTotal>0 ? '—' : 'Chưa có NS';
@@ -710,7 +711,7 @@ $('itemForm').addEventListener('submit',e=>{
   const name=$('itName').value.trim(), price=parseMoney($('itPrice').value);
   if(!name){ toast('Nhập tên món'); $('itName').focus(); return; }
   if(!price){ toast('Nhập giá dự kiến'); $('itPrice').focus(); return; }
-  state.items.push({id:uid(),name,price,prio:+$('itPrio').value,bought:false});
+  state.items.push({id:uid(),name,price,prio:+$('itPrio').value,bought:false,cat:$('itCat').value||'khac'});
   $('itName').value=''; $('itPrice').value='';
   changed(); toast('Đã thêm: '+name);
 });
@@ -762,6 +763,8 @@ document.addEventListener('click',e=>{
 let editing = null;          // {type:'item'|'exp', id}
 let eBought = false, eCat = 'an';
 bindMoney($('eiPrice')); bindMoney($('eeAmt'));
+['itCat','eiCat'].forEach(id=>{ $(id).innerHTML = CATS.map(c=>`<option value="${c.k}">${c.e} ${c.n}</option>`).join(''); });
+$('itCat').value = 'muasam';
 
 function resetSheetDel(){
   document.querySelectorAll('[data-sheetdel]').forEach(b=>{ b.classList.remove('armed'); b.textContent='🗑 Xoá'; });
@@ -782,6 +785,7 @@ function openEditItem(id){
   $('eiName').value = x.name;
   $('eiPrice').value = x.price ? fmt(x.price) : '';
   $('eiPrio').value = String(x.prio);
+  $('eiCat').value = CAT[x.cat] ? x.cat : 'khac';
   eBought = x.bought; paintBought();
   showSheet('item');
 }
@@ -809,9 +813,9 @@ $('editItemForm').addEventListener('submit',e=>{
   const name = $('eiName').value.trim(), price = parseMoney($('eiPrice').value);
   if(!name){ toast('Nhập tên món'); $('eiName').focus(); return; }
   if(!price){ toast('Nhập giá'); $('eiPrice').focus(); return; }
-  const prio = +$('eiPrio').value;
-  if(x.name!==name || x.price!==price || x.prio!==prio || x.bought!==eBought){
-    Object.assign(x,{name,price,prio,bought:eBought}); changed(); toast('Đã cập nhật món');
+  const prio = +$('eiPrio').value, cat = $('eiCat').value || 'khac';
+  if(x.name!==name || x.price!==price || x.prio!==prio || x.bought!==eBought || x.cat!==cat){
+    Object.assign(x,{name,price,prio,bought:eBought,cat}); changed(); toast('Đã cập nhật món');
   }
   closeSheet();
 });
@@ -949,7 +953,7 @@ $('csvBtn').addEventListener('click', async ()=>{
   L.push(''); L.push(['Danh mục','Ngân sách','Đã chi'].join('\t'));
   CATS.forEach(k=>L.push([k.n,+state.budgets[k.k]||0,c.spentByCat[k.k]||0].join('\t')));
   L.push(''); L.push(['Đồ cần mua','Giá','Ưu tiên','Trạng thái'].join('\t'));
-  state.items.forEach(x=>L.push([q(x.name),x.price,PRIO[x.prio],x.bought?'Đã mua':'Chưa mua'].join('\t')));
+  state.items.forEach(x=>L.push([q(x.name),x.price,PRIO[x.prio],x.bought?'Đã mua':'Chưa mua',(CAT[x.cat]||CAT.khac).n].join('\t')));
   L.push(''); L.push(['Chi cố định','Số tiền','Hạn ngày','Trạng thái'].join('\t'));
   state.fixed.forEach(x=>L.push([q(x.name),x.amount,x.due||'',x.paid?'Đã trả':'Chưa trả'].join('\t')));
   L.push(''); L.push(['Ngày','Danh mục','Số tiền','Ghi chú'].join('\t'));

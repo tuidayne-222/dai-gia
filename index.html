@@ -503,6 +503,7 @@
       <h2>Thêm đồ cần mua</h2>
       <form id="itemForm" autocomplete="off">
         <input id="itName" placeholder="Tên món (vd: Tai nghe, Quà sinh nhật…)" maxlength="80">
+        <select id="itCat" style="margin-top:10px" aria-label="Loại chi"></select>
         <div class="grid2" style="margin-top:10px">
           <input class="money" id="itPrice" inputmode="numeric" placeholder="Giá dự kiến">
           <select id="itPrio">
@@ -596,6 +597,8 @@
       <h3>✏️ Sửa đồ cần mua</h3>
       <label class="f" for="eiName">Tên món</label>
       <input id="eiName" maxlength="80">
+      <label class="f" for="eiCat">Loại chi</label>
+      <select id="eiCat"></select>
       <div class="grid2">
         <div><label class="f" for="eiPrice">Giá</label><input class="money" id="eiPrice" inputmode="numeric"></div>
         <div><label class="f" for="eiPrio">Ưu tiên</label>
