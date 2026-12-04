@@ -956,3 +956,140 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
   await openMonth(month);
   if(store.mode==='local' && !window.__PWA) toast('Đang lưu trên trình duyệt này (chưa đăng nhập/không có DB)');
 })();
+
+/* ================= Khoá PIN (bản offline/PWA) ================= */
+const PIN_KEY = 'spendplan:pin', PIN_FAIL_KEY = 'spendplan:pinFail', PIN_ITER = 200000;
+const pinEl = { lock:$('pinLock'), dots:$('pinDots'), pad:$('pinPad'), title:$('pinTitle'), msg:$('pinMsg'),
+  ok:$('pinOk'), forgot:$('pinForgot'), fbox:$('pinForgotBox'), aux:$('pinAux') };
+let pinBuf = '', pinCb = null, pinMode = 'unlock', pinTimer = null, pinCountdown = false;
+
+function b64(bytes){ let s=''; bytes.forEach(c=>s+=String.fromCharCode(c)); return btoa(s); }
+function unb64(str){ return Uint8Array.from(atob(str), c=>c.charCodeAt(0)); }
+async function pbkdf(pin, saltB64, iter){
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name:'PBKDF2', salt:unb64(saltB64), iterations:iter, hash:'SHA-256' }, key, 256);
+  return b64(new Uint8Array(bits));
+}
+function getPin(){ try{ return JSON.parse(localStorage.getItem(PIN_KEY)||'null'); }catch(e){ return null; } }
+async function setPin(pin){
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+  localStorage.setItem(PIN_KEY, JSON.stringify({ salt, it:PIN_ITER, hash: await pbkdf(pin, salt, PIN_ITER) }));
+}
+async function checkPin(pin){
+  const rec = getPin(); if(!rec) return true;
+  return (await pbkdf(pin, rec.salt, rec.it)) === rec.hash;
+}
+function pinGetFail(){ try{ return JSON.parse(localStorage.getItem(PIN_FAIL_KEY)||'{"n":0,"until":0}'); }catch(e){ return {n:0,until:0}; } }
+function pinSuccess(){ localStorage.removeItem(PIN_FAIL_KEY); }
+function pinFailed(){
+  const f = pinGetFail(); f.n++;
+  if(f.n >= 5) f.until = Date.now() + 30000 * Math.pow(2, Math.floor((f.n-5)/5));  // 30s, 60s, ...
+  localStorage.setItem(PIN_FAIL_KEY, JSON.stringify(f));
+  pinBuf = ''; pinRender();
+  if(f.until <= Date.now()) pinMsgErr(`Sai mã PIN. Còn ${5-f.n} lần thử trước khi tạm khoá`);
+  else pinTick();
+}
+function pinMsgErr(t){
+  pinEl.msg.textContent = t; pinEl.msg.classList.add('err'); pinCountdown = false;
+  pinEl.dots.classList.remove('shake'); void pinEl.dots.offsetWidth; pinEl.dots.classList.add('shake');
+}
+function pinRender(){
+  pinEl.dots.innerHTML = [0,1,2,3,4,5].map(i=>`<i class="${i<pinBuf.length?'on':''}"></i>`).join('');
+}
+function pinTick(){
+  if(!pinEl.lock.classList.contains('show')) return;
+  const left = Math.ceil((pinGetFail().until - Date.now())/1000);
+  const busy = left > 0 && (pinMode === 'unlock' || pinMode === 'verify');
+  const forgotOpen = !pinEl.fbox.hidden;
+  pinEl.pad.classList.toggle('off', busy || forgotOpen);
+  pinEl.ok.hidden = busy || forgotOpen;
+  if(busy){ pinEl.msg.textContent = `Tạm khoá do nhập sai nhiều lần. Thử lại sau ${left}s`; pinEl.msg.classList.add('err'); pinCountdown = true; }
+  else if(pinCountdown){ pinEl.msg.textContent = ''; pinEl.msg.classList.remove('err'); pinCountdown = false; }
+}
+function pinShow(mode, title, msg){
+  pinMode = mode; pinBuf = '';
+  pinEl.title.textContent = title;
+  pinEl.msg.textContent = msg || ''; pinEl.msg.classList.remove('err'); pinCountdown = false;
+  pinEl.forgot.hidden = mode !== 'unlock';
+  pinEl.fbox.hidden = true;
+  pinEl.aux.hidden = mode === 'unlock';
+  pinEl.aux.textContent = 'Huỷ';
+  pinEl.pad.classList.remove('off'); pinEl.ok.hidden = false;
+  pinEl.lock.classList.add('show');
+  pinRender();
+  clearInterval(pinTimer); pinTimer = setInterval(pinTick, 1000); pinTick();
+}
+function pinStep(mode, title, msg, cb){ pinShow(mode, title, msg); pinCb = cb; }
+function pinClose(){
+  pinEl.lock.classList.remove('show'); clearInterval(pinTimer); pinCb = null; pinBuf = ''; pinRender();
+}
+async function pinSubmit(){
+  if(pinBuf.length < 4 || pinEl.pad.classList.contains('off') || !pinCb) return;
+  await pinCb(pinBuf);
+}
+function askUnlock(){
+  pinStep('unlock', 'Nhập mã PIN', '', async p => {
+    if(await checkPin(p)){ pinSuccess(); pinClose(); } else pinFailed();
+  });
+}
+function enablePin(){
+  pinStep('setup1', 'Đặt mã PIN mới', 'Nhập 4–6 số', p1 => {
+    pinStep('setup2', 'Nhập lại mã PIN', 'Nhập lại đúng mã vừa đặt', async p2 => {
+      if(p2 !== p1){ enablePin(); pinMsgErr('Hai mã không khớp, đặt lại nhé'); return; }
+      await setPin(p2); pinClose(); toast('Đã bật khoá PIN'); refreshLockUI();
+    });
+  });
+}
+function verifyThen(fn){
+  pinStep('verify', 'Nhập mã PIN hiện tại', '', async p => {
+    if(await checkPin(p)){ pinSuccess(); pinClose(); fn(); } else pinFailed();
+  });
+}
+function disablePin(){
+  localStorage.removeItem(PIN_KEY); localStorage.removeItem(PIN_FAIL_KEY);
+  refreshLockUI(); toast('Đã tắt khoá PIN');
+}
+function refreshLockUI(){
+  const on = !!getPin();
+  $('lockState').textContent = on ? 'Đang bật' : 'Đang tắt';
+  $('lockOnBtn').hidden = on; $('lockChgBtn').hidden = !on; $('lockOffBtn').hidden = !on;
+}
+function maybeLock(){ if(window.__PWA && getPin() && !pinEl.lock.classList.contains('show')) askUnlock(); }
+
+pinEl.pad.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b || pinEl.pad.classList.contains('off')) return;
+  const k = b.dataset.k;
+  if(k === 'del'){ pinBuf = pinBuf.slice(0,-1); pinRender(); return; }
+  if(k === 'aux'){ if(pinMode !== 'unlock') pinClose(); return; }
+  if(pinBuf.length >= 6) return;
+  pinBuf += k; pinRender();
+  if(pinBuf.length === 6) pinSubmit();
+});
+pinEl.ok.addEventListener('click', pinSubmit);
+pinEl.forgot.addEventListener('click', ()=>{ pinEl.fbox.hidden = false; pinEl.forgot.hidden = true; pinTick(); });
+$('pinForgotBack').addEventListener('click', ()=>{ pinEl.fbox.hidden = true; pinEl.forgot.hidden = false; pinTick(); });
+$('pinWipe').addEventListener('click', ()=>{
+  if(!confirm('Xoá TOÀN BỘ dữ liệu chi tiêu trên máy này? Không khôi phục được (trừ khi có file sao lưu).')) return;
+  Object.keys(localStorage).filter(k=>k.startsWith('spendplan:')).forEach(k=>localStorage.removeItem(k));
+  location.reload();
+});
+document.addEventListener('keydown', e=>{
+  if(!pinEl.lock.classList.contains('show')) return;
+  let sel = null;
+  if(/^[0-9]$/.test(e.key)) sel = `[data-k="${e.key}"]`;
+  else if(e.key === 'Backspace') sel = '[data-k="del"]';
+  else if(e.key === 'Enter') { pinSubmit(); return; }
+  else if(e.key === 'Escape' && pinMode !== 'unlock') { pinClose(); return; }
+  if(sel){ const btn = pinEl.pad.querySelector(sel); if(btn) btn.click(); }
+});
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ hiddenAt = Date.now(); }
+  else { if(hiddenAt && Date.now() - hiddenAt > 60000) maybeLock(); hiddenAt = 0; }
+});
+$('lockOnBtn').addEventListener('click', ()=>enablePin());
+$('lockChgBtn').addEventListener('click', ()=>verifyThen(enablePin));
+$('lockOffBtn').addEventListener('click', ()=>verifyThen(disablePin));
+$('lockSet').hidden = !window.__PWA;
+refreshLockUI();
+if(window.__PWA && getPin()) askUnlock();

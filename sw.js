@@ -1,5 +1,5 @@
 // Đại Gia – service worker (chạy offline). Chỉ xoá cache cũ của chính app, không đụng app khác cùng tên miền.
-const CACHE = 'dai-gia-v6';
+const CACHE = 'dai-gia-v7';
 const CORE = ['./', './index.html', './app.js', './pwa.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 
