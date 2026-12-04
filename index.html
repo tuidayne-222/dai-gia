@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đại Gia</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+
+<meta name="theme-color" content="#ffedec">
+<meta name="color-scheme" content="light only">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Đại Gia">
+<style>
+  :root{
+    color-scheme: light;
+    /* bảng màu: #FFEDEC  #FFE3E2  #FFDAD7  #FFC4C4 */
+    --bg:#ffedec; --card:#fffafa; --ink:#5b3a3d; --muted:#a8807f; --line:#ffdad7;
+    --brand:#e8777c; --brand-soft:#ffe3e2; --ok:#4f9e6e; --ok-soft:#e9f6ec;
+    --bad:#d9545e; --bad-soft:#ffe3e2; --warn:#b07d10; --warn-soft:#fff3cf;
+    --yel:#fff3cf; --yel-soft:#fffaf3; --pink:#ffc4c4;
+    --r:20px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,'SF Pro Rounded','Nunito','Segoe UI',Roboto,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;
+    padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{font-size:18px;margin:0;font-weight:700}
+  .status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--ok)} .dot.busy{background:var(--warn)} .dot.err{background:var(--bad)}
+  .monthnav{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
+  .monthnav button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+  .monthnav .m{font-weight:600;min-width:150px;text-align:center}
+  main{max-width:640px;margin:0 auto;padding:4px 16px 16px;
+    padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+  body.locked main{opacity:.5;pointer-events:none}
+  .panel{display:none} .panel.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .hero{background:linear-gradient(135deg,var(--brand),#7a5cf6);color:#fff;border:none}
+  .hero .lbl{opacity:.85;font-size:13px}
+  .hero .big{font-size:30px;font-weight:700;margin:2px 0 10px;font-variant-numeric:tabular-nums}
+  .hero .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12px}
+  .hero .row3 b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+  .bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}
+  .hero .bar{background:rgba(255,255,255,.25);margin-bottom:10px}
+  .bar>i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .3s}
+  .hero .bar>i{background:#fff}
+  .bar>i.warn{background:var(--warn)} .bar>i.bad{background:var(--bad)}
+  .line{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+  .line:last-child{border-bottom:none}
+  .line.total{font-weight:700;border-top:2px solid var(--line);border-bottom:none;margin-top:4px;padding-top:10px}
+  .pos{color:var(--ok)} .neg{color:var(--bad)} .mut{color:var(--muted)}
+  .alert{padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px}
+  .alert.bad{background:var(--bad-soft);color:var(--bad)} .alert.ok{background:var(--ok-soft);color:var(--ok)} .alert.warn{background:var(--warn-soft);color:var(--warn)}
+  label.f{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+  input,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:none}
+  input:focus,select:focus{border-color:var(--brand)}
+  .money{text-align:right;font-variant-numeric:tabular-nums}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:600;border:none;border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--brand);color:#fff;width:100%;margin-top:10px;font-size:15px}
+  .btn.ghost{background:var(--brand-soft);color:var(--brand)}
+  .btn.small{width:auto;padding:8px 12px;font-size:13px;margin-top:0}
+  .catrow{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .catrow:last-child{border-bottom:none}
+  .catrow .nm{font-size:14px} .catrow .sub{font-size:12px;color:var(--muted);margin:3px 0 5px;font-variant-numeric:tabular-nums}
+  .catrow input{padding:8px 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:none}
+  .item .main{flex:1;min-width:0}
+  .item .name{font-weight:500;overflow-wrap:anywhere}
+  .item.done .name{text-decoration:line-through;color:var(--muted)}
+  .item .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .item .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;cursor:pointer;flex:none;color:#fff;font-size:15px}
+  .chk.on{background:var(--ok);border-color:var(--ok)}
+  .del{border:none;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:6px;border-radius:8px;flex:none;min-width:34px}
+  .del.armed{background:var(--bad);color:#fff;font-weight:600}
+  .prio{font-size:11px;padding:2px 7px;border-radius:999px;font-weight:600;margin-left:4px}
+  .prio.p1{background:var(--bad-soft);color:var(--bad)} .prio.p2{background:var(--warn-soft);color:var(--warn)} .prio.p3{background:var(--brand-soft);color:var(--brand)}
+  .dayhead{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted);padding:12px 0 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .stat .l{font-size:11px;color:var(--muted)} .stat .v{font-weight:700;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .empty{text-align:center;color:var(--muted);padding:20px 0;font-size:14px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav.tabs button{border:none;background:none;color:var(--muted);font:inherit;font-size:12px;padding:9px 0 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.tabs button .ic{font-size:20px}
+  nav.tabs button.on{color:var(--brand);font-weight:600}
+  .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  textarea.csv{width:100%;height:140px;font-family:ui-monospace,monospace;font-size:12px;margin-top:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .item .main{cursor:pointer}
+  .edit{border:none;background:transparent;color:var(--muted);font:inherit;font-size:15px;cursor:pointer;padding:6px;border-radius:8px;flex:none;min-width:34px}
+  .edit:hover,.del:hover{background:var(--bg)}
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none;align-items:flex-end;justify-content:center}
+  .sheet-bg.show{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height:90vh;overflow:auto;animation:up .2s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 4px;font-size:17px}
+  .sheet .grip{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+  .sheet .acts{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px}
+  .sheet .acts .btn{margin-top:0}
+  .btn.danger{background:var(--bad-soft);color:var(--bad)}
+  .toggle{display:flex;align-items:center;gap:10px;margin-top:12px;cursor:pointer;font-size:15px}
+  .sumbar{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:6px;margin:10px auto 0;max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .sumbar div{min-width:0}
+  .sumbar span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sumbar b{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .sumbar div:first-child b{font-size:17px}
+  .catrow .sub.out{color:var(--warn)}
+  .line>:last-child{white-space:nowrap;padding-left:8px}
+  .tag{white-space:nowrap;font-size:11px;padding:2px 7px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-weight:600;margin-left:4px}
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .rowbtns .btn{flex:1 1 100%}
+
+  /* ===== Theme hồng pastel + vàng nhạt ===== */
+  body{background:linear-gradient(180deg,#ffe3e2 0%,var(--bg) 260px)}
+  header{background:rgba(255,237,236,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  h1{font-weight:800;color:var(--brand);font-size:19px}
+  .monthnav button{background:var(--brand-soft);border-color:transparent;color:var(--brand);font-weight:800}
+  .monthnav .m{font-weight:800;background:var(--yel);padding:7px 16px;border-radius:999px;color:var(--ink)}
+  .card{border-color:var(--line);box-shadow:0 4px 14px rgba(232,119,124,.07)}
+  .card h2{color:var(--brand);font-weight:800;text-transform:none;letter-spacing:0;font-size:15px}
+  .hero{background:linear-gradient(135deg,#ffc4c4 0%,#ffdad7 55%,#fff0d6 100%);color:var(--ink);border:none;box-shadow:0 8px 22px rgba(232,119,124,.18)}
+  .hero .lbl{opacity:1;font-weight:700;color:var(--brand)}
+  .hero .big{font-weight:800}
+  .hero .bar{background:rgba(255,255,255,.7)}
+  .hero .bar>i{background:var(--brand)}
+  .hero .row3{color:var(--muted)} .hero .row3 b{color:var(--ink);font-weight:800}
+  .bar{background:var(--yel-soft);border:1px solid var(--line)}
+  .bar>i{background:linear-gradient(90deg,var(--pink),var(--brand))}
+  input,select{background:#fff6f5;border:1.5px solid var(--line);border-radius:14px}
+  input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+  .btn{border-radius:999px;font-weight:800;background:linear-gradient(135deg,#ffa3a3,var(--brand));box-shadow:0 4px 12px rgba(232,119,124,.3)}
+  .btn.ghost{background:var(--yel);color:var(--ink);box-shadow:none}
+  .btn.danger{background:var(--bad-soft);color:var(--bad);box-shadow:none}
+  .chip{background:#fff6f5;border-color:var(--line);font-weight:600}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .stat{background:var(--card);border-color:var(--line);border-radius:16px}
+  .stat .v{font-weight:800}
+  .sumbar{background:var(--card);border:1.5px solid var(--pink);border-radius:18px;box-shadow:0 4px 14px rgba(232,119,124,.12)}
+  .sumbar div:first-child b{color:var(--brand)}
+  .sumbar b.neg,.sumbar div:first-child b.neg{color:var(--bad)}
+  .chk{border-radius:10px;border-color:var(--pink);background:var(--card)}
+  .chk.on{background:var(--brand);border-color:var(--brand)}
+  .item.done .name{color:var(--muted)}
+  .dayhead{color:var(--brand)}
+  .tag{background:var(--brand-soft);color:var(--brand)}
+  .tag.warn{background:var(--yel);color:var(--warn)}
+  .alert{border-radius:14px}
+  .alert.ok{background:var(--ok-soft)}
+  nav.tabs{background:var(--card);border-top:1.5px solid var(--line);box-shadow:0 -4px 16px rgba(232,119,124,.08)}
+  nav.tabs button{font-weight:700}
+  nav.tabs button .ic{width:44px;height:30px;display:grid;place-items:center;border-radius:999px;transition:background .2s}
+  nav.tabs button.on{color:var(--brand)}
+  nav.tabs button.on .ic{background:var(--brand-soft)}
+  .sheet{border-radius:26px 26px 0 0}
+  .sheet .grip{background:var(--pink)}
+  .toast{background:var(--brand);color:#fff;border-radius:18px;font-weight:700}
+  .empty{color:var(--muted)}
+  .empty::before{content:'🐰';display:block;font-size:28px;margin-bottom:4px}
+</style>
+</head>
+<body class="locked">
+<header>
+  <div class="top">
+    <h1>🌸 Đại Gia</h1>
+    <div class="status"><span class="dot busy" id="dot"></span><span id="statusTxt">Đang kết nối…</span></div>
+  </div>
+  <div class="monthnav">
+    <button id="prevM" aria-label="Tháng trước">‹</button>
+    <div class="m" id="monthLbl"></div>
+    <button id="nextM" aria-label="Tháng sau">›</button>
+  </div>
+  <div class="sumbar">
+    <div><span>💵 Còn lại</span><b id="sbLeft">0</b></div>
+    <div><span>NS hàng ngày còn</span><b id="sbBud">0</b></div>
+    <div><span>Tiêu được/ngày</span><b id="sbDay">—</b></div>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="installCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div><b>🌸 Cài Đại Gia như app</b>
+        <div class="hint" id="installHint"></div></div>
+      <button class="del" id="installClose" aria-label="Đóng">✕</button>
+    </div>
+    <button class="btn" id="installBtn" style="display:none">Cài app</button>
+  </section>
+  <!-- ============ TỔNG QUAN ============ -->
+  <section class="panel active" id="p-overview">
+    <div class="card hero">
+      <div class="lbl">Còn lại thực tế</div>
+      <div class="big" id="heroLeft">0 đ</div>
+      <div class="bar"><i id="heroBar" style="width:0%"></i></div>
+      <div class="row3">
+        <div>Tổng có<b id="heroIncome">0</b></div>
+        <div>Đã chi<b id="heroSpent">0</b></div>
+        <div>Đã dùng<b id="heroPct">0%</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Kết toán tháng</h2>
+      <div id="settleBox"></div>
+    </div>
+
+    <div class="card" id="copyCard" style="display:none">
+      <div style="font-size:14px">Tháng này chưa có dữ liệu.</div>
+      <button class="btn ghost" id="copyPrevBtn">Sao chép kế hoạch từ tháng trước</button>
+      <div class="hint">Chép lương, mục tiêu tiết kiệm, ngân sách danh mục và các món chưa mua.</div>
+    </div>
+
+    <div class="card">
+      <h2>Thu nhập & tiết kiệm</h2>
+      <div class="grid2">
+        <div><label class="f" for="inSalary">Lương</label><input class="money" id="inSalary" inputmode="numeric" placeholder="0"></div>
+        <div><label class="f" for="inOther">Thu nhập khác</label><input class="money" id="inOther" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <label class="f" for="inSave">Mục tiêu tiết kiệm</label>
+      <input class="money" id="inSave" inputmode="numeric" placeholder="0">
+      <div class="hint">Mẹo: gõ trên máy tính được "15tr", "500k".</div>
+    </div>
+
+    <div class="card">
+      <h2>Kế hoạch tháng</h2>
+      <div id="planBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ngân sách chi hàng ngày theo danh mục</h2>
+      <div id="catBudgets"></div>
+    </div>
+
+    <div class="card">
+      <h2>Dữ liệu</h2>
+      <div class="rowbtns">
+        <button class="btn ghost" id="csvBtn">📋 Copy CSV (dán vào Excel/Sheets)</button>
+        <button class="btn ghost" id="exportBtn">📤 Sao lưu dữ liệu</button>
+        <button class="btn ghost" id="importBtn">📥 Khôi phục dữ liệu</button>
+      </div>
+      <div id="csvBox"></div>
+      <div id="backupBox"></div>
+    </div>
+  </section>
+
+  <!-- ============ ĐỒ CẦN MUA ============ -->
+  <section class="panel" id="p-items">
+    <div class="stats">
+      <div class="stat"><div class="l">Tổng dự kiến</div><div class="v" id="itTotal">0</div></div>
+      <div class="stat"><div class="l">Đã mua</div><div class="v pos" id="itBought">0</div></div>
+      <div class="stat"><div class="l">Còn phải mua</div><div class="v" id="itLeft">0</div></div>
+    </div>
+    <div class="card">
+      <h2>Thêm đồ cần mua</h2>
+      <form id="itemForm" autocomplete="off">
+        <input id="itName" placeholder="Tên món (vd: Tai nghe, Quà sinh nhật…)" maxlength="80">
+        <div class="grid2" style="margin-top:10px">
+          <input class="money" id="itPrice" inputmode="numeric" placeholder="Giá dự kiến">
+          <select id="itPrio">
+            <option value="1">Ưu tiên cao</option>
+            <option value="2" selected>Trung bình</option>
+            <option value="3">Thấp</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">+ Thêm</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Danh sách</h2>
+      <div id="itemList"></div>
+    </div>
+  </section>
+
+  <!-- ============ CHI HÀNG NGÀY ============ -->
+  <section class="panel" id="p-daily">
+    <div class="stats">
+      <div class="stat"><div class="l">Đã chi / ngân sách</div><div class="v" id="dSpent">0</div></div>
+      <div class="stat"><div class="l">Có thể tiêu/ngày</div><div class="v" id="dPerDay">—</div></div>
+      <div class="stat"><div class="l">Hôm nay</div><div class="v" id="dToday">—</div></div>
+    </div>
+    <div class="card">
+      <h2>Ghi khoản chi</h2>
+      <form id="expForm" autocomplete="off">
+        <div class="grid2">
+          <input class="money" id="exAmt" inputmode="numeric" placeholder="Số tiền">
+          <input type="date" id="exDate">
+        </div>
+        <div class="chips" id="exCats"></div>
+        <input id="exNote" placeholder="Ghi chú (tuỳ chọn)" maxlength="80" style="margin-top:10px">
+        <button class="btn" type="submit">+ Ghi chi</button>
+      </form>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h2 style="margin:0">Lịch sử</h2>
+        <select id="exFilter" style="width:auto;padding:7px 10px;font-size:14px"></select>
+      </div>
+      <div id="expList"></div>
+    </div>
+  </section>
+
+  <!-- ============ CHI CỐ ĐỊNH ============ -->
+  <section class="panel" id="p-fixed">
+    <div class="stats">
+      <div class="stat"><div class="l">Cố định tháng này</div><div class="v" id="fxTotal">0</div></div>
+      <div class="stat"><div class="l">Đã trả</div><div class="v pos" id="fxPaid">0</div></div>
+      <div class="stat"><div class="l">Chưa trả</div><div class="v" id="fxUnpaid">0</div></div>
+    </div>
+    <div class="card">
+      <h2 id="fxMonthTitle">Chi cố định tháng này</h2>
+      <div id="fxList"></div>
+      <div class="hint">Tick ✓ khi đã trả, khoản đó mới tính vào "Đã chi". Bấm ✏️ để sửa riêng tháng này.</div>
+    </div>
+    <div class="card">
+      <h2>Danh sách mẫu (tự clone mỗi tháng)</h2>
+      <form id="tplForm" autocomplete="off">
+        <input id="tpName" placeholder="Tên khoản (vd: Tiền nhà, Internet, Bảo hiểm…)" maxlength="80">
+        <div class="grid2" style="margin-top:10px">
+          <input class="money" id="tpAmt" inputmode="numeric" placeholder="Số tiền / tháng">
+          <input id="tpDue" inputmode="numeric" placeholder="Hạn ngày (1–31)" maxlength="2">
+        </div>
+        <div class="grid2">
+          <div><label class="f" for="tpStart">Áp dụng từ</label><select id="tpStart"></select></div>
+          <div><label class="f" for="tpEnd">Đến</label><select id="tpEnd"></select></div>
+        </div>
+        <button class="btn" type="submit">+ Thêm vào danh sách mẫu</button>
+      </form>
+      <div id="tplList" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="overview" class="on"><span class="ic">📊</span>Tổng quan</button>
+  <button data-tab="items"><span class="ic">🛒</span>Đồ cần mua</button>
+  <button data-tab="daily"><span class="ic">🧾</span>Chi hàng ngày</button>
+  <button data-tab="fixed"><span class="ic">📌</span>Cố định</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ============ SHEET SỬA ============ -->
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="grip"></div>
+    <!-- sửa đồ cần mua -->
+    <form id="editItemForm" autocomplete="off" style="display:none">
+      <h3>✏️ Sửa đồ cần mua</h3>
+      <label class="f" for="eiName">Tên món</label>
+      <input id="eiName" maxlength="80">
+      <div class="grid2">
+        <div><label class="f" for="eiPrice">Giá</label><input class="money" id="eiPrice" inputmode="numeric"></div>
+        <div><label class="f" for="eiPrio">Ưu tiên</label>
+          <select id="eiPrio"><option value="1">Cao</option><option value="2">Trung bình</option><option value="3">Thấp</option></select></div>
+      </div>
+      <label class="toggle"><div class="chk" id="eiBought"></div><span>Đã mua</span></label>
+      <div class="acts">
+        <button type="button" class="btn danger" data-sheetdel>🗑 Xoá</button>
+        <button type="submit" class="btn">Lưu thay đổi</button>
+      </div>
+      <button type="button" class="btn ghost" data-sheetclose>Huỷ</button>
+    </form>
+    <!-- sửa khoản chi -->
+    <form id="editExpForm" autocomplete="off" style="display:none">
+      <h3>✏️ Sửa khoản chi</h3>
+      <div class="grid2">
+        <div><label class="f" for="eeAmt">Số tiền</label><input class="money" id="eeAmt" inputmode="numeric"></div>
+        <div><label class="f" for="eeDate">Ngày</label><input type="date" id="eeDate"></div>
+      </div>
+      <label class="f">Danh mục</label>
+      <div class="chips" id="eeCats"></div>
+      <label class="f" for="eeNote">Ghi chú</label>
+      <input id="eeNote" maxlength="80">
+      <div class="acts">
+        <button type="button" class="btn danger" data-sheetdel>🗑 Xoá</button>
+        <button type="submit" class="btn">Lưu thay đổi</button>
+      </div>
+      <button type="button" class="btn ghost" data-sheetclose>Huỷ</button>
+    </form>
+    <!-- sửa khoản cố định của tháng đang xem -->
+    <form id="editFixForm" autocomplete="off" style="display:none">
+      <h3>✏️ Sửa khoản cố định <span class="mut" style="font-size:13px;font-weight:400">· chỉ tháng này</span></h3>
+      <label class="f" for="efName">Tên khoản</label>
+      <input id="efName" maxlength="80">
+      <div class="grid2">
+        <div><label class="f" for="efAmt">Số tiền</label><input class="money" id="efAmt" inputmode="numeric"></div>
+        <div><label class="f" for="efDue">Hạn ngày</label><input id="efDue" inputmode="numeric" maxlength="2" placeholder="—"></div>
+      </div>
+      <label class="toggle"><div class="chk" id="efPaid"></div><span>Đã trả</span></label>
+      <div class="hint">Muốn đổi cho các tháng sau, hãy sửa ở "Danh sách mẫu".</div>
+      <div class="acts">
+        <button type="button" class="btn danger" data-sheetdel>🗑 Xoá</button>
+        <button type="submit" class="btn">Lưu thay đổi</button>
+      </div>
+      <button type="button" class="btn ghost" data-sheetclose>Huỷ</button>
+    </form>
+    <!-- sửa mẫu -->
+    <form id="editTplForm" autocomplete="off" style="display:none">
+      <h3>✏️ Sửa khoản mẫu</h3>
+      <label class="f" for="etName">Tên khoản</label>
+      <input id="etName" maxlength="80">
+      <div class="grid2">
+        <div><label class="f" for="etAmt">Số tiền / tháng</label><input class="money" id="etAmt" inputmode="numeric"></div>
+        <div><label class="f" for="etDue">Hạn ngày</label><input id="etDue" inputmode="numeric" maxlength="2" placeholder="—"></div>
+      </div>
+      <div class="grid2">
+        <div><label class="f" for="etStart">Áp dụng từ</label><select id="etStart"></select></div>
+        <div><label class="f" for="etEnd">Đến</label><select id="etEnd"></select></div>
+      </div>
+      <div class="hint">Thay đổi áp dụng cho tháng hiện tại và các tháng sau (khoản chưa trả, chưa chỉnh riêng). Các tháng đã qua giữ nguyên.</div>
+      <div class="acts">
+        <button type="button" class="btn danger" data-sheetdel>🗑 Xoá</button>
+        <button type="submit" class="btn">Lưu thay đổi</button>
+      </div>
+      <button type="button" class="btn ghost" data-sheetclose>Huỷ</button>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>
