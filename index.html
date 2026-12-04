@@ -132,7 +132,8 @@
 
   /* ===== Theme hồng pastel + vàng nhạt ===== */
   body{background:linear-gradient(180deg,#ffe3e2 0%,var(--bg) 260px)}
-  header{background:rgba(255,237,236,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  /* nền đặc, không dùng backdrop-filter: iOS vẽ lệch lớp mờ trên header sticky → hiện vệt kẻ ngang */
+  header{background:#ffedec;border-bottom:1px solid var(--line);transform:translateZ(0)}
   h1{font-weight:800;color:var(--brand);font-size:19px}
   .monthnav button{background:var(--brand-soft);border-color:transparent;color:var(--brand);font-weight:800}
   .monthnav .m{font-weight:800;background:var(--yel);padding:7px 16px;border-radius:999px;color:var(--ink)}

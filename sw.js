@@ -1,5 +1,5 @@
-// Plan chi tiêu – service worker (chạy offline)
-const CACHE = 'dai-gia-v4';
+// Đại Gia – service worker (chạy offline). Chỉ xoá cache cũ của chính app, không đụng app khác cùng tên miền.
+const CACHE = 'dai-gia-v6';
 const CORE = ['./', './index.html', './app.js', './pwa.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 
@@ -7,7 +7,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('dai-gia-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
