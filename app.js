@@ -98,8 +98,9 @@ const store = {
       const { error } = await this.sb.from('dai_gia_docs').upsert({ user_id:this.sbUid, key, data, updated_at: data.updatedAt||new Date().toISOString() }, { onConflict:'user_id,key' });
       if(error) throw error;
       this.syncFail = false;
-    }catch(e){ this.syncFail = true; }
+    }catch(e){ this.syncFail = true; this.lastErr = (e && e.message) || String(e); }
   },
+  lastErr:'',
   lsKey(k){ return k==='fixed-tpl' ? 'spendplan:fixed-tpl' : 'spendplan:'+k.slice(2); },
   // Hai chiều: bản nào mới hơn (updatedAt) thì thắng; server chưa có thì đẩy lên
   async syncAll(){
@@ -209,7 +210,7 @@ async function sbBoot(){
   let { data:{ session } } = await store.sb.auth.getSession();
   if(!session) session = await askLogin();
   store.sbUid = session.user.id;
-  try{ await store.syncAll(); }catch(e){ store.syncFail = true; setStatus('Chưa đồng bộ được, đang dùng dữ liệu trên máy','err'); }
+  try{ await store.syncAll(); }catch(e){ store.syncFail = true; store.lastErr = (e && e.message) || String(e); setStatus('Chưa đồng bộ được, đang dùng dữ liệu trên máy','err'); }
   const resync = ()=>{ if(store.remote() && !document.hidden) store.syncAll().then(()=>{ if(!dirty && !saving) openMonth(month); }).catch(()=>{ store.syncFail=true; }); };
   addEventListener('online', resync);
   document.addEventListener('visibilitychange', resync);
@@ -217,7 +218,7 @@ async function sbBoot(){
 }
 $('syncNow').addEventListener('click', async ()=>{
   try{ await store.syncAll(); await openMonth(month); toast('Đã đồng bộ'); }
-  catch(e){ store.syncFail = true; toast('Chưa đồng bộ được'); }
+  catch(e){ store.syncFail = true; store.lastErr = (e && e.message) || String(e); toast('Chưa đồng bộ được: ' + store.lastErr); }
   setupSyncCard();
 });
 $('syncOut').addEventListener('click', async ()=>{

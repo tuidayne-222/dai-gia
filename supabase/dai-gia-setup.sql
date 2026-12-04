@@ -13,3 +13,6 @@ create policy "dai_gia_own_select" on public.dai_gia_docs for select using (auth
 create policy "dai_gia_own_insert" on public.dai_gia_docs for insert with check (auth.uid() = user_id);
 create policy "dai_gia_own_update" on public.dai_gia_docs for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "dai_gia_own_delete" on public.dai_gia_docs for delete using (auth.uid() = user_id);
+
+-- Cấp quyền cho người đã đăng nhập (bắt buộc, nếu không sẽ báo "permission denied")
+grant select, insert, update, delete on public.dai_gia_docs to authenticated;
