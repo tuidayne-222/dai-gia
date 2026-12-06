@@ -383,6 +383,9 @@ function calc(){
   s.expenses.forEach(x=>spentByCat[x.cat]=(spentByCat[x.cat]||0)+x.amt);
   s.items.forEach(x=>{ const k = CAT[x.cat] ? x.cat : 'khac'; spentByCat[k]=(spentByCat[k]||0)+x.price; });   // đồ cần mua (đã mua + chưa mua) tính vào NS theo loại
   const usedTotal = expTotal + itemsTotal;
+  const paidByCat = {}; CATS.forEach(c=>paidByCat[c.k]=0);
+  s.expenses.forEach(x=>paidByCat[x.cat]=(paidByCat[x.cat]||0)+x.amt);
+  s.items.filter(x=>x.bought).forEach(x=>{ const k = CAT[x.cat] ? x.cat : 'khac'; paidByCat[k]+=x.price; });
   const fixedTotal = s.fixed.reduce((a,x)=>a+x.amount,0);
   const fixedPaid = s.fixed.filter(x=>x.paid).reduce((a,x)=>a+x.amount,0);
   const planned = budgetTotal + s.saveGoal + fixedTotal;   // đồ cần mua đã nằm trong ngân sách theo loại
@@ -401,7 +404,7 @@ function calc(){
   CATS.forEach(k=>{ if(+s.budgets[k.k]>0) inBudgetSpent += spentByCat[k.k]||0; else outBudgetSpent += spentByCat[k.k]||0; });
   const budgetLeft = budgetTotal - usedTotal;              // = Tổng NS − (chi + đồ cần mua)
   const perDay = (daysLeft>0 && budgetTotal>0) ? budgetLeft/daysLeft : null;
-  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,usedTotal,spentByCat,planned,planLeft,estLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
+  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,usedTotal,spentByCat,paidByCat,planned,planLeft,estLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
 }
 
 /* ================= Render ================= */
@@ -485,17 +488,15 @@ const PIE_GROUPS = [
   {k:'muasam',  n:'Mua sắm',     e:'🛍️', c:'#f2a600'},
   {k:'giaitri', n:'Giải trí',    e:'🎮', c:'#ee7fac'},
   {k:'khac',    n:'Khác',        e:'📦', c:'#008a17', cats:['suckhoe','giadinh','khac']},
-  {k:'items',   n:'Đồ cần mua',  e:'🛒', c:'#6a4ce2'},
   {k:'fixed',   n:'Chi cố định', e:'📌', c:'#ec4647'},
 ];
 let pieMode = 'spent', pieSel = null;
 function pieData(c){
   const plan = pieMode==='plan';
-  const catVal = k => plan ? (+state.budgets[k]||0) : (c.spentByCat[k]||0);
+  const catVal = k => plan ? ((+state.budgets[k]||0) || (c.spentByCat[k]||0)) : (c.paidByCat[k]||0);   // đồ cần mua đã nằm trong từng loại
   return PIE_GROUPS.map(g=>{
     let v = 0, sub = '';
-    if(g.k==='items') v = plan ? c.itemsTotal : c.itemsBought;
-    else if(g.k==='fixed') v = plan ? c.fixedTotal : c.fixedPaid;
+    if(g.k==='fixed') v = plan ? c.fixedTotal : c.fixedPaid;
     else if(g.cats){
       const parts = g.cats.map(k=>({k, v:catVal(k)})).filter(x=>x.v>0);
       v = parts.reduce((a,x)=>a+x.v,0);
