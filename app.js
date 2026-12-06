@@ -387,7 +387,7 @@ function calc(){
   const fixedPaid = s.fixed.filter(x=>x.paid).reduce((a,x)=>a+x.amount,0);
   const planned = budgetTotal + s.saveGoal + fixedTotal;   // đồ cần mua đã nằm trong ngân sách theo loại
   const planLeft = income - planned;
-  const estLeft = income - (expTotal + itemsTotal + fixedPaid);   // còn lại dự tính: trừ cả đồ cần mua chưa mua
+  const estLeft = income - (expTotal + itemsTotal + fixedTotal);   // còn lại dự tính: trừ cả đồ chưa mua và chi cố định chưa trả
   const spent = expTotal + itemsBought + fixedPaid;
   const realLeft = income - spent;
   // số ngày còn lại để tính "có thể tiêu/ngày"
