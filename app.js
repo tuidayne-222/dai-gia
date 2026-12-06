@@ -458,7 +458,7 @@ function renderOverview(c){
     const sub = $('cbSub-'+cat.k);
     if(b>0){ sub.textContent = `Đã chi ${fmt(sp)} / ${fmt(b)} · ${Math.round(p)}%`; sub.classList.toggle('out', sp>b); }
     else if(sp>0){ sub.textContent = `${fmt(sp)}/0`; sub.classList.add('out'); }
-    else { sub.textContent = 'Chưa đặt NS'; sub.classList.remove('out'); }
+    else { sub.textContent = '0/0'; sub.classList.remove('out'); }
     const bar = $('cbBar-'+cat.k);
     bar.className = p>100?'bad':(p>80?'warn':'');
     bar.style.width = Math.min(100,p)+'%';
@@ -731,6 +731,11 @@ $('expForm').addEventListener('submit',e=>{
 });
 $('exFilter').addEventListener('change',e=>{ filterCat=e.target.value; renderAll(); });
 
+// chặn zoom: pinch & double-tap (iOS bỏ qua user-scalable)
+['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+let lastTouchEnd = 0;
+document.addEventListener('touchend',e=>{ const t=Date.now(); if(t-lastTouchEnd<350 && !e.target.closest('input,textarea,select')) e.preventDefault(); lastTouchEnd=t; },{passive:false});
+document.addEventListener('touchmove',e=>{ if(e.touches && e.touches.length>1) e.preventDefault(); },{passive:false});
 // click chung: chip, toggle, xoá (bấm 2 lần để xác nhận)
 document.addEventListener('click',e=>{
   const chip = e.target.closest('#exCats .chip');

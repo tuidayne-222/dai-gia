@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Đại Gia</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://nfpojvotwwhgfnhonfxv.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -308,7 +308,8 @@
   .item .name{font-size:15px}
   .item .amt{font-size:13px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis}
   .item .edit,.item .del{min-width:0;padding:4px;font-size:13px;line-height:1}
-  .item .chk{width:22px;height:22px;font-size:12px}
+  .item .chk{width:22px;height:22px;font-size:12px;position:relative}
+  .item .chk::after{content:'';position:absolute;inset:-12px}
   .stat .v{font-size:clamp(12px,3.9vw,15px);white-space:nowrap;overflow-wrap:normal;overflow:hidden;text-overflow:clip;letter-spacing:-.2px}
   .stat{padding:10px 8px}
   /* chặn double-tap zoom trên iOS/Android */
