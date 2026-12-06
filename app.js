@@ -456,7 +456,7 @@ function renderOverview(c){
     const b = +state.budgets[cat.k]||0, sp = c.spentByCat[cat.k]||0;
     const p = b>0 ? sp/b*100 : (sp>0?100:0);
     const sub = $('cbSub-'+cat.k);
-    if(b>0){ sub.textContent = `Đã chi ${fmt(sp)} / ${fmt(b)} · ${Math.round(p)}%`; sub.classList.remove('out'); }
+    if(b>0){ sub.textContent = `Đã chi ${fmt(sp)} / ${fmt(b)} · ${Math.round(p)}%`; sub.classList.toggle('out', sp>b); }
     else if(sp>0){ sub.textContent = `${fmt(sp)}/0`; sub.classList.add('out'); }
     else { sub.textContent = 'Chưa đặt NS'; sub.classList.remove('out'); }
     const bar = $('cbBar-'+cat.k);
