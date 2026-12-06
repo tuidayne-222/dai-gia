@@ -387,6 +387,7 @@ function calc(){
   const fixedPaid = s.fixed.filter(x=>x.paid).reduce((a,x)=>a+x.amount,0);
   const planned = budgetTotal + s.saveGoal + fixedTotal;   // đồ cần mua đã nằm trong ngân sách theo loại
   const planLeft = income - planned;
+  const estLeft = income - (expTotal + itemsTotal + fixedPaid);   // còn lại dự tính: trừ cả đồ cần mua chưa mua
   const spent = expTotal + itemsBought + fixedPaid;
   const realLeft = income - spent;
   // số ngày còn lại để tính "có thể tiêu/ngày"
@@ -400,7 +401,7 @@ function calc(){
   CATS.forEach(k=>{ if(+s.budgets[k.k]>0) inBudgetSpent += spentByCat[k.k]||0; else outBudgetSpent += spentByCat[k.k]||0; });
   const budgetLeft = budgetTotal - usedTotal;              // = Tổng NS − (chi + đồ cần mua)
   const perDay = (daysLeft>0 && budgetTotal>0) ? budgetLeft/daysLeft : null;
-  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,usedTotal,spentByCat,planned,planLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
+  return {baseIncome,carry,carryFrom:ci.from,carryProvisional:ci.provisional,fixedTotal,fixedPaid,income,budgetTotal,itemsTotal,itemsBought,expTotal,usedTotal,spentByCat,planned,planLeft,estLeft,spent,realLeft,daysLeft,todaySpent,inBudgetSpent,outBudgetSpent,budgetLeft,perDay};
 }
 
 /* ================= Render ================= */
@@ -408,6 +409,7 @@ function setVal(el,v){ if(document.activeElement!==el) el.value = v? fmt(v):''; 
 
 function renderOverview(c){
   $('heroLeft').textContent = fmtD(c.realLeft);
+  $('heroEst').textContent = fmtD(c.estLeft); $('heroEst').className = c.estLeft<0?'neg':'';
   $('heroIncome').textContent = fmt(c.income);
   $('heroSpent').textContent = fmt(c.spent);
   const pct = c.income>0 ? Math.round(c.spent/c.income*100) : (c.spent>0?100:0);
